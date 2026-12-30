@@ -1,19 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { toPublicPayload } from "./payload";
-import { publishVerified, TOLERANCE_MS, VALORANT_TARGETS, type ValorantTarget } from "./valorant";
+import { isVerified, publishVerified, VALORANT_TARGETS, type ValorantTarget } from "./valorant";
 
-const hedef: ValorantTarget = { ...VALORANT_TARGETS[0]!, inGame: { ping: 40, date: "2026-12-30" } };
+const hedef: ValorantTarget = { ...VALORANT_TARGETS[0]!, reference: { inGame: 40, measured: 42, date: "2026-12-30" } };
 const olcum = (ping: number | null) => ({ ...hedef, ping, status: ping === null ? "error" as const : "online" as const });
 
 describe("publishVerified", () => {
-  test("oyun değeriyle tutan ölçümü yayınlar", () => {
-    expect(publishVerified(hedef, olcum(40 + TOLERANCE_MS)).ping).toBe(45);
+  test("doğrulanmış hedefin canlı değerini, hat yavaşlasa da yayınlar", () => {
+    expect(publishVerified(hedef, olcum(80)).ping).toBe(80);
   });
-  test("tutmayan ölçümü yayınlamaz", () => {
-    expect(publishVerified(hedef, olcum(41 + TOLERANCE_MS)).ping).toBeNull();
+  test("referansı olmayan hedefi yayınlamaz", () => {
+    expect(publishVerified({ ...hedef, reference: null }, olcum(40)).ping).toBeNull();
   });
-  test("doğrulanmamış hedefi yayınlamaz", () => {
-    expect(publishVerified({ ...hedef, inGame: null }, olcum(40)).ping).toBeNull();
+  test("oyunla tutmayan hedefi yayınlamaz", () => {
+    const sapan = { ...hedef, reference: { inGame: 32, measured: 38, date: "2026-12-30" } };
+    expect(publishVerified(sapan, olcum(38)).ping).toBeNull();
   });
   test("ölçülemeyen hedef null kalır", () => {
     expect(publishVerified(hedef, olcum(null)).ping).toBeNull();
@@ -34,4 +35,8 @@ test("VALORANT grubu ayrı alanda gider, hedef ve referans sızmaz", () => {
   expect(sonuc.valorant).toEqual([
     { id: "valorant-frankfurt", name: "Frankfurt", games: "VALORANT", region: "Frankfurt", ping: 40, status: "online" },
   ]);
+});
+
+test("yayındaki her hedef oyunla doğrulanmış", () => {
+  expect(VALORANT_TARGETS.filter((t) => !isVerified(t)).map((t) => t.id)).toEqual([]);
 });

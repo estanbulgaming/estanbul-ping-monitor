@@ -1,4 +1,5 @@
 import { serve } from "bun";
+import { lookup } from "dns/promises";
 import { Socket } from "net";
 import { handleRequest } from "./router";
 import type { CachedResults, Server, ServerResult } from "./payload";
@@ -129,8 +130,11 @@ async function measurePing(server: Server): Promise<ServerResult> {
   const attempts = 3;
   const pings: number[] = [];
 
-  for (let i = 0; i < attempts; i++) {
-    const latency = await tcpPing(server.host, server.port);
+  // Ad çözümleme süresi gecikmeye karışmasın diye bağlantıdan önce yapılır
+  const address = await lookup(server.host, { family: 4 }).then((r) => r.address, () => null);
+
+  for (let i = 0; address !== null && i < attempts; i++) {
+    const latency = await tcpPing(address, server.port);
     if (latency !== null) {
       pings.push(latency);
     }
