@@ -1,7 +1,9 @@
 import { serve } from "bun";
+import { lookup } from "dns/promises";
 import { Socket } from "net";
 import { handleRequest } from "./router";
 import type { CachedResults, Server, ServerResult } from "./payload";
+import { publishVerified, VALORANT_TARGETS } from "./valorant";
 
 // Server endpoints for TCP ping measurement
 // Using actual game server IPs where available for accurate RTT measurement
@@ -86,6 +88,7 @@ const SERVERS: Server[] = [
 
 let cachedResults: CachedResults = {
   servers: [],
+  valorant: [],
   lastUpdate: null,
   internetSpeed: "2 Gbit/s",
 };
@@ -127,8 +130,11 @@ async function measurePing(server: Server): Promise<ServerResult> {
   const attempts = 3;
   const pings: number[] = [];
 
-  for (let i = 0; i < attempts; i++) {
-    const latency = await tcpPing(server.host, server.port);
+  // Ad çözümleme süresi gecikmeye karışmasın diye bağlantıdan önce yapılır
+  const address = await lookup(server.host, { family: 4 }).then((r) => r.address, () => null);
+
+  for (let i = 0; address !== null && i < attempts; i++) {
+    const latency = await tcpPing(address, server.port);
     if (latency !== null) {
       pings.push(latency);
     }
@@ -153,15 +159,20 @@ async function measurePing(server: Server): Promise<ServerResult> {
 }
 
 async function updatePings(): Promise<void> {
-  const results = await Promise.all(SERVERS.map(measurePing));
+  const [results, valorantRaw] = await Promise.all([
+    Promise.all(SERVERS.map(measurePing)),
+    Promise.all(VALORANT_TARGETS.map(measurePing)),
+  ]);
   cachedResults = {
     servers: results,
+    valorant: VALORANT_TARGETS.map((target, i) => publishVerified(target, valorantRaw[i]!)),
     lastUpdate: new Date().toISOString(),
     internetSpeed: "2 Gbit/s",
   };
   console.log(
     `[${new Date().toISOString()}] Ping updated:`,
-    results.map((r) => `${r.id}:${r.ping}ms`).join(", ")
+    // Ham değer günlüğe düşer: doğrulanmayan hedef buradan izlenir
+    [...results, ...valorantRaw].map((r) => `${r.id}:${r.ping}ms`).join(", ")
   );
 }
 
