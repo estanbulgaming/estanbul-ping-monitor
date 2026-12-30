@@ -24,6 +24,7 @@ const ornek: CachedResults = {
       status: "error",
     },
   ],
+  valorant: [],
   lastUpdate: "2026-07-30T16:14:11.416Z",
   internetSpeed: "2 Gbit/s",
 };

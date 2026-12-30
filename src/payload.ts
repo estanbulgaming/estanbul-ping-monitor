@@ -14,6 +14,7 @@ export interface ServerResult extends Server {
 
 export interface CachedResults {
   servers: ServerResult[];
+  valorant: ServerResult[];
   lastUpdate: string | null;
   internetSpeed: string;
 }
@@ -22,6 +23,7 @@ export type PublicServer = Omit<ServerResult, "host" | "port">;
 
 export interface PublicPayload {
   servers: PublicServer[];
+  valorant: PublicServer[];
   lastUpdate: string | null;
   internetSpeed: string;
 }
@@ -29,9 +31,12 @@ export interface PublicPayload {
 // Ölçüm hedefleri bölge vekilidir, oyun firmasının kendi sunucusu değil.
 // Bu depo public olduğu için hedefler sır değil; amaç canlı sitenin yanıtının
 // vekil kullanımını ziyaretçiye doğrudan duyurmaması.
+const toPublicServer = ({ host: _host, port: _port, ...gorunen }: ServerResult): PublicServer => gorunen;
+
 export function toPublicPayload(results: CachedResults): PublicPayload {
   return {
-    servers: results.servers.map(({ host: _host, port: _port, ...gorunen }) => gorunen),
+    servers: results.servers.map(toPublicServer),
+    valorant: results.valorant.map(toPublicServer),
     lastUpdate: results.lastUpdate,
     internetSpeed: results.internetSpeed,
   };
